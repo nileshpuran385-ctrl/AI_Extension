@@ -1,16 +1,16 @@
-# ⚡ AutoFill AI 
+# ⚡ AutoFill AI
 
-> An incredibly smart, privacy-first Chrome Extension that uses AI to automatically fill out complex job and internship applications perfectly using your resume and profile.
+> A privacy-first Chrome Extension (Manifest V3) and Express + Gemini/Gemma backend that automatically fills out job and internship application forms using your local resume and profile.
 
-![Extension Demo Placeholder](https://via.placeholder.com/800x400?text=AutoFill+AI+Demo)
+---
 
 ## 🌟 Features
 
-- **🧠 Deep AI Field Matching:** Instead of dumb regex, it uses Google's Gemma 3 AI model to *read* the application fields and understand the context before filling them out.
-- **🛡️ Extreme Privacy:** Zero cloud databases. Your profile data, Custom Answers, and Resume PDF are stored 100% locally on your own hard drive inside Chrome Storage.
-- **🚫 Anti-Hallucination Engine:** Unlike basic ChatGPT wrappers, it is strictly programmed to *refuse* guessing. If it doesn't know your GPA, it will leave the field blank instead of hallucinating.
-- **📝 Shadow Memory:** If the AI encounters a question it doesn't know (like "What is your biggest weakness?"), it moves it to an "Unmatched" UI. You answer it once, and the AI *memorizes* your answer for the next time it sees a similar question on a different website!
-- **⚡ Local PDF Extraction:** Processes your PDF resume entirely locally to save massive API token costs, keeping your daily usage safely within the free tier.
+- **🧠 Deep AI Field Matching**: Uses Google's `gemma-3-4b-it` model (via `@google/generative-ai`) to understand form labels, types, and options before mapping values.
+- **🛡️ Local-First Storage**: Your profile data, custom answers, fill history, and resume are stored locally in Chrome Storage.
+- **🚫 Anti-Hallucination Guardrails**: Designed to return unmatched fields rather than guessing missing personal details.
+- **📝 Unmatched Field Memory**: Fields the AI cannot confidently answer are surfaced in the extension popup so you can fill them once and save them as custom answers for future applications.
+- **📄 PDF Resume Extraction & ATS Scoring**: Extracts resume text with `pdf-parse` (`/api/extract-pdf`) and evaluates resume-to-job-description ATS compatibility (`/api/ats-score`).
 
 ---
 
@@ -18,7 +18,7 @@
 
 ### 1. Setup the Backend Server
 
-This backend server is what connects your local extension securely to the AI model.
+The backend server connects the extension to the Google Generative AI SDK.
 
 ```bash
 cd server
@@ -26,16 +26,23 @@ npm install
 ```
 
 Create a `.env` file in the `server/` directory:
-```
+
+```env
 PORT=3001
 GEMINI_API_KEY=your_gemini_api_key_here
+NODE_ENV=development
+ALLOWED_ORIGINS=chrome-extension://
 ```
-> *Get a free Gemini API key here: https://aistudio.google.com/apikey*
 
-Start the server:
+> Get a Gemini API key at https://aistudio.google.com/apikey
+
+Start the server in development mode:
+
 ```bash
 npm run dev
 ```
+
+*(Root deployment scripts `npm run build` and `npm start` are also configured in the root `package.json` to build and run `server/dist/index.js`.)*
 
 ### 2. Build the Chrome Extension
 
@@ -45,37 +52,52 @@ npm install
 npm run build
 ```
 
-### 3. Install in Chrome
+> **Note:** `extension/src/shared/constants.ts` defaults `API_BASE_URL` to `https://autofill-ai-extension.onrender.com/api`. For local backend development, update the API URL in the extension's Options/Settings or in `constants.ts` before building.
 
-1. Open Chrome and go to `chrome://extensions/`
-2. Enable **Developer Mode** (toggle in the top-right corner)
-3. Click **Load Unpacked** in the top-left
-4. Select the `extension/dist` folder from your cloned repository.
-5. Pin the ⚡ extension icon to your toolbar for easy access!
+### 3. Load in Chrome
 
-### 4. Set Up Your Profile (One-Time Setup)
+1. Open Chrome and navigate to `chrome://extensions/`.
+2. Enable **Developer mode** (top-right toggle).
+3. Click **Load unpacked** and select `extension/dist`.
+4. Pin the **AutoFill AI** icon to your toolbar.
 
-1. Right-click the extension icon → **Options**
-2. Upload your PDF Resume.
-3. Fill out your core profile (Education, GPA, Location, Links).
-4. Click **Save Profile**. 
+### 4. Configure Profile & Test
 
-### 5. Start Auto-Filling!
+1. Open the extension **Options** page, upload your PDF resume, and save your profile details.
+2. Test locally against the included `test-form.html` or open any job application page, click the extension icon, and run **AutoFill**.
 
-1. Go to any job board like LinkedIn Jobs or Workday.
-2. Click the ⚡ AutoFill AI extension icon.
-3. Click **AutoFill This Page**.
-4. The AI will instantly map and fill the fields. If it skips any tricky fields, they will appear in the popup. Answer them there, and the AI will memorize it for next time! 🎉
+---
+
+## 🔌 Backend API Endpoints
+
+- `GET /api/health` — Server health check
+- `POST /api/match-fields` — Match scraped DOM fields against user profile & custom answers
+- `POST /api/extract-pdf` — Extract text from uploaded PDF resume
+- `POST /api/ats-score` — Score `resumeText` against `jobDescription`
+- `POST /api/feedback` & `GET /api/feedback/stats` — Submit and inspect feedback
 
 ---
 
 ## 🛠️ Tech Stack
 
-- **Extension UI**: React 19, TypeScript, Vite
-- **Background Engine**: Chrome Service Workers (Manifest V3)
-- **DOM Parsing**: Vanilla TS Content Scripting
-- **Server**: Node.js, Express, Multer, PDF-Parse
-- **Core AI Model**: Google Gemma-3-4b-it (via Google Generative AI SDK)
+- **Extension**: React 19, TypeScript, Vite, `@crxjs/vite-plugin`, Chrome Manifest V3
+- **Backend**: Node.js, Express 5, TypeScript, Helmet, CORS, `express-rate-limit`, Multer, `pdf-parse`
+- **AI**: `@google/generative-ai` (`gemma-3-4b-it`)
+
+---
+
+## 📁 Project Structure
+
+```text
+├── Architecture And Documentation/   # Architecture notes and docs
+├── extension/                        # Chrome Extension (popup, options, background, content scripts)
+├── server/                           # Express + TypeScript AI backend
+├── package.json                      # Root build/start scripts for server deployment
+└── test-form.html                    # Local test HTML form
+```
+
+---
 
 ## 📄 License
-MIT
+
+ISC / MIT
